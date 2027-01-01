@@ -30,14 +30,14 @@ If you do not install it, it costs you nothing: no download, no tokens, and no t
 
 ### Updates
 
-Claude Code updates plugins by itself only after you turn that on, once: start `claude` in a terminal, enter `/plugin`, open the **Marketplaces** tab, select **livecad**, and turn on auto-update. This covers Live CAD and this add-on. We know of no switch for it in the desktop app, which uses the same plugins as the terminal.
-
-To update by hand, run both commands in a terminal, then start a new session:
+**In the desktop app, update by hand.** The app turns off automatic updates for the sessions that it starts, so a switch in Claude Code does not help there. Run both commands in a terminal, then start a new session:
 
 ```
 claude plugin marketplace update livecad
 claude plugin update live-cad-robotics@livecad
 ```
+
+**In a terminal, updates can come by themselves** once you turn them on: start `claude`, enter `/plugin`, open the **Marketplaces** tab, select **livecad**, and turn on auto-update. This covers Live CAD and this add-on. Claude Code then looks for a new version on GitHub some minutes after your first message, and the next session uses it. We have not tested this way ourselves.
 
 ## What it does not do
 
