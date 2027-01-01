@@ -28,6 +28,17 @@ Claude copies the kit into your project folder, so the model also builds for a t
 
 If you do not install it, it costs you nothing: no download, no tokens, and no time.
 
+### Updates
+
+Claude Code updates plugins by itself only after you turn that on, once: start `claude` in a terminal, enter `/plugin`, open the **Marketplaces** tab, select **livecad**, and turn on auto-update. This covers Live CAD and this add-on. We know of no switch for it in the desktop app, which uses the same plugins as the terminal.
+
+To update by hand, run both commands in a terminal, then start a new session:
+
+```
+claude plugin marketplace update livecad
+claude plugin update live-cad-robotics@livecad
+```
+
 ## What it does not do
 
 - It does not say that a robot is legal. A check is an aid, and the official manual and the inspector decide. Rules change during a season.

@@ -1,0 +1,14 @@
+name: release
+# An installed plugin updates only when its version changes, so a tag and the version must be the same.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: test "v$(jq -r .version .claude-plugin/plugin.json)" = "$GITHUB_REF_NAME"
+      - run: grep -qxF "## ${GITHUB_REF_NAME#v}" CHANGELOG.md
