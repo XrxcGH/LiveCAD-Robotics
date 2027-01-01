@@ -1,0 +1,15 @@
+{
+  "program": "ftc",
+  "season": "2026-2027",
+  "manual": "TU16",
+  "source": "https://ftc-resources.firstinspires.org/ftc/game/manual",
+  "checked": "2026-12-31",
+  "rules": {
+    "start": { "rule": "R102", "box_in": [18, 18, 18] },
+    "expanded": { "rule": "R105", "box_in": [18, 24, 29] },
+    "weight": { "rule": "R104", "max_lb": null },
+    "motors": { "rule": "R501", "table": "Table 12-1", "allowed": ["5203-2402-0019", "REV-41-1291"] },
+    "count": { "rule": "R503", "motors": 8, "servos": 8 },
+    "battery": { "rule": "R601", "count": 1 }
+  }
+}

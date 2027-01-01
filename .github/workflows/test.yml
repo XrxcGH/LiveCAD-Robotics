@@ -1,0 +1,51 @@
+name: Test
+on:
+  push:
+    branches: [main, "test/**"]  # a test branch runs everything before main has it
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: XrxcGH/LiveCAD
+          path: livecad
+      - uses: astral-sh/setup-uv@v5
+      - run: uv export --quiet --script livecad/server/worker.py --output-file requirements.txt
+      - run: uv run --no-project --python 3.13 --with-requirements requirements.txt python -B tests/test_kit.py
+        env:
+          LIVECAD: ${{ github.workspace }}/livecad
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --global @anthropic-ai/claude-code
+      - run: claude plugin validate .
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: mkdir ../plugin && git archive HEAD | tar -x -C ../plugin
+      - run: uvx --python 3.13 skillspector@2.14.0 scan ../plugin --no-llm --format json --output ../audit.json || true
+      - name: What SkillSpector found
+        run: |
+          python3 - <<'PY'
+          import collections, json
+          found = json.load(open("../audit.json"))
+          print({k: len(v) if isinstance(v, list) else v for k, v in found.items()})
+          issues = found.get("issues") or found.get("findings") or []
+          print(collections.Counter(str(i.get("severity")) for i in issues))
+          for i in issues:
+              print("-", json.dumps(i)[:420])
+          PY

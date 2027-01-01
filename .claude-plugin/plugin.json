@@ -1,0 +1,9 @@
+{
+  "name": "live-cad-robotics",
+  "version": "0.1.0",
+  "description": "Motors, drive math, and season checks for student competition robots in Live CAD",
+  "author": { "name": "Eric Dean" },
+  "repository": "https://github.com/XrxcGH/LiveCAD-Robotics",
+  "license": "Apache-2.0",
+  "dependencies": ["live-cad"]
+}
