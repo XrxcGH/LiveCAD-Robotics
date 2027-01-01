@@ -2,6 +2,7 @@
 
 A check is an aid: the official manual and the inspector decide.
 """
+import contextlib
 import json
 import warnings
 from datetime import date
@@ -15,20 +16,19 @@ IN = 25.4
 STALE = 7  # days after which the numbers may be behind the manual's updates
 
 
-def read(name):
-    return json.loads((FOLDER / f"{name}.json").read_text(encoding="utf-8"))
-
-
 def load(program, season):
     """The rules in rules/<program>-<first year>.json. season: such as "2026-2027" or 2026."""
-    files = sorted(path.stem for path in FOLDER.glob("*.json"))
+    files, there = {path.stem: path for path in sorted(FOLDER.glob("*.json"))}, []
     name = f"{program}-{str(season)[:4]}"
-    there = [f'load("{rules["program"]}", "{rules["season"]}")' for rules in map(read, files)]
-    missing = f"There is no rule file for {program} {season}. What there is: {', '.join(there)}."
-    need(name in files, missing)
-    rules = read(name)
-    need(str(season) in (rules["season"], rules["season"][:4]), missing)
-    return rules
+    if name in files:
+        rules = json.loads(files[name].read_text(encoding="utf-8"))
+        if str(season) in (rules["season"], rules["season"][:4]):
+            return rules
+    for path in files.values():
+        with contextlib.suppress(OSError, ValueError, LookupError, TypeError):  # such as the ._ files of macOS
+            rules = json.loads(path.read_text(encoding="utf-8"))
+            there.append(f'load("{rules["program"]}", "{rules["season"]}")')
+    raise ValueError(f"There is no rule file for {program} {season}. What there is: {', '.join(there)}.")
 
 
 def check(robot, rules, motors=None, servos=None, expanded=False, today=None):
@@ -41,9 +41,8 @@ def check(robot, rules, motors=None, servos=None, expanded=False, today=None):
     sides may swap is the kit's reading: the manual fixes only which side is the height.
     """
     need(hasattr(robot, "bounding_box"), "Pass the whole robot as one shape, such as Compound([...]) of its parts.")
-    need(not isinstance(motors, (str, dict)),
-         'Give motors as a list, one entry for each motor, such as ["REV-41-1291"].')
-    motors = motors if motors is None else list(motors)
+    need(motors is None or isinstance(motors, (list, tuple)) and all(isinstance(motor, str) for motor in motors),
+         'Give motors as a list, one name or part number for each motor, such as ["REV-41-1291"].')
     if servos is not None:
         whole(0, servos=servos)
     found = rules["rules"]

@@ -12,6 +12,8 @@ import tempfile
 import unittest
 import warnings
 from datetime import date
+from pathlib import Path
+from unittest import mock
 
 import build123d as b
 
@@ -90,6 +92,12 @@ class Motors(unittest.TestCase):
         found = motors.drive("gobilda-312")
         self.assertAlmostEqual(found["torque"], 2.383, delta=0.001)
         self.assertEqual(found["speed"], 312)
+        limited = motors.drive("neo", amps=40)  # 2.6 * (40 - 1.8) / (105 - 1.8)
+        self.assertAlmostEqual(limited["torque"], 0.9624, delta=0.0001)
+        self.assertEqual(limited["speed"], motors.drive("neo")["speed"])
+        self.assertEqual(motors.drive("neo", amps=500), motors.drive("neo"))
+        with self.assertRaisesRegex(ValueError, "no torque"):
+            motors.drive("neo", amps=1)
 
     def test_wrong_input(self):
         for call, words in ((lambda: motors.motor("neoo"), "use one of"),
@@ -159,6 +167,9 @@ class Drive(unittest.TestCase):
                      lambda: drive.belt_center(5, 24, 48, 30)):
             with self.assertRaises(ValueError):
                 call()
+        with self.assertRaisesRegex(ValueError, r"give more than 35\.8 mm"):  # the teeth, not the pitch circles
+            drive.chain_links(6.35, 16, 16, 20)
+        drive.chain_links(6.35, 16, 16, 35.8)
 
 
 class Shapes(unittest.TestCase):
@@ -191,20 +202,20 @@ class Rules(unittest.TestCase):
 
     def test_start(self):
         self.assertTrue(self.check(b.Box(457.2, 457.2, 457.2))["R102"])
-        self.assertFalse(self.check(b.Box(458, 458, 458))["R102"])
+        self.assertIs(self.check(b.Box(458, 458, 458))["R102"], False)
 
     def test_away_from_the_origin_and_turned(self):
         cube = b.Box(457.2, 457.2, 457.2)
         self.assertTrue(self.check(b.Pos(3000, -2000, 500) * cube)["R102"])
         self.assertTrue(self.check(b.Rot(0, 0, 90) * cube)["R102"])
-        self.assertFalse(self.check(b.Rot(0, 0, 45) * cube)["R102"])
+        self.assertIs(self.check(b.Rot(0, 0, 45) * cube)["R102"], False)
         robot = b.Compound(label="robot", children=[b.Pos(0, 0, 100) * b.Box(100, 100, 100)])
         self.assertTrue(self.check(b.Pos(900, 0, 0) * robot)["R102"])
 
     def test_expanded(self):
         self.assertTrue(self.check(b.Box(457, 609, 736), expanded=True)["R105"])
         self.assertTrue(self.check(b.Box(609, 457, 736), expanded=True)["R105"])
-        self.assertFalse(self.check(b.Box(457, 736, 609), expanded=True)["R105"])
+        self.assertIs(self.check(b.Box(457, 736, 609), expanded=True)["R105"], False)
         said = rules.check(b.Box(1, 1, 1), self.rules, expanded=True, today=self.day)[0][2]
         self.assertIn("physical stop", said)
         self.assertIn("every worst pose", said)
@@ -213,9 +224,9 @@ class Rules(unittest.TestCase):
 
     def test_motors(self):
         cube = b.Box(100, 100, 100)
-        self.assertFalse(self.check(cube, motors=["hd-hex"] * 9)["R503"])
+        self.assertIs(self.check(cube, motors=["hd-hex"] * 9)["R503"], False)
         self.assertTrue(self.check(cube, motors=["hd-hex"] * 8, servos=8)["R503"])
-        self.assertFalse(self.check(cube, servos=9)["R503"])
+        self.assertIs(self.check(cube, servos=9)["R503"], False)
         self.assertIs(self.check(cube, motors=[], servos=0)["R503"], True)
         for more in ({}, {"servos": 8}, {"motors": ["hd-hex"]}):  # what nobody gave is not checked
             self.assertIsNone(self.check(cube, **more)["R503"])
@@ -236,9 +247,18 @@ class Rules(unittest.TestCase):
                 rules.load(program, season)
         with self.assertRaisesRegex(ValueError, "one shape"):
             rules.check([b.Box(1, 1, 1)], self.rules, today=self.day)
-        for more in ({"motors": "neo"}, {"motors": {"neo": 9}}, {"servos": -1}):
+        for more in ({"motors": "neo"}, {"motors": {"neo": 9}}, {"motors": [("neo", 9)]}, {"motors": {"neo"}}, {"servos": -1}):
             with self.assertRaises(ValueError):
                 self.check(b.Box(1, 1, 1), **more)
+
+    def test_a_file_that_cannot_be_read_stops_no_other_season(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(rules, "FOLDER", Path(folder)):
+            shutil.copy(os.path.join(KIT, "robotkit", "rules", "ftc-2026.json"), folder)
+            for name, content in {"._ftc-2026": b"\x00\x05\x16\x07\xff", "half": b'{"season": ', "list": b"[]", "other": b"{}"}.items():
+                Path(folder, f"{name}.json").write_bytes(content)
+            self.assertEqual(rules.load("ftc", 2026), self.rules)
+            with self.assertRaisesRegex(ValueError, r'What there is: load\("ftc", "2026-2027"\)\.$'):
+                rules.load("ftc", 2025)
 
     def test_old_numbers_warn(self):
         cube = b.Box(1, 1, 1)

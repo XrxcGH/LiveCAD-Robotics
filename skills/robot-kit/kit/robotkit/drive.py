@@ -34,7 +34,7 @@ def arm_torque(arm_kg, length, load_kg, tail=0, angle=0):
 
     length is pivot to load, tail the part of the arm behind the pivot. The arm is taken as a uniform bar of mass
     arm_kg from the tail to the load: length + tail long, with its center (length - tail) / 2 from the pivot. Below 0
-    the tail is the heavier side.
+    the arm turns the other way: the tail is the heavier side, or the arm is past vertical.
     """
     number(length=length)
     number(0, arm_mass=arm_kg, load_mass=load_kg, tail=tail)
@@ -56,13 +56,15 @@ def radii(pitch, teeth1, teeth2, center=None):
 
 def clear(pitch, teeth1, teeth2, center, advice):
     """Refuse two sprockets whose teeth meet: a roller chain sprocket is p (0.6 + cot(180 / N)) across its tips."""
+    number(center=center)
     tips = sum(pitch * (0.6 + 1 / math.tan(math.pi / teeth)) / 2 for teeth in (teeth1, teeth2))
-    need(center > tips, f"At {center:.1f} mm the teeth of the sprockets run into each other: {advice} {tips:.1f} mm.")
+    need(center > tips, f"At {center:.1f} mm the teeth of the sprockets run into each other: {advice} "
+                         f"{math.ceil(tips * 10) / 10:.1f} mm.")
 
 
 def chain_links(pitch, teeth1, teeth2, center):
     """Links of a chain for this center distance, rounded up to an even number."""
-    radii(pitch, teeth1, teeth2, center)
+    radii(pitch, teeth1, teeth2)
     clear(pitch, teeth1, teeth2, center, "give more than")
     links = math.ceil(belt_length(pitch, teeth1, teeth2, center) / pitch - 1e-6)  # a chain wraps as a belt does
     return links + links % 2

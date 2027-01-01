@@ -84,14 +84,18 @@ def data(name):
     return copy.deepcopy(record(name)) | {"name": name, "checked": CHECKED}
 
 
-def drive(name):
-    """Stall torque in N m and free speed in rpm, for the simulation's motor(). A built-in gearbox is in them.
+def drive(name, amps=None):
+    """Torque in N m at standstill and free speed in rpm, for the simulation's motor(). A built-in gearbox is in them.
 
-    The simulation knows no current limit, breaker, or heat: a motor there draws up to its full stall current for as
-    long as it holds. Compare the torque it needs with drive.torque_at at your own current limit.
+    amps is the current limit that the motor controller is set to: the torque is then what the motor has at that
+    current. That is a little on the safe side, as a real motor keeps this torque up to a higher speed. Without amps it
+    is the stall torque. The simulation knows no limit, breaker, or heat of its own.
     """
+    from .drive import torque_at  # drive.py imports this file
     found = record(name)
-    return {"torque": found["stall_nm"], "speed": found["free_rpm"]}
+    torque = found["stall_nm"] if amps is None else torque_at(name, 1, amps, 1)
+    need(torque, f"At {amps} A the {name} makes no torque: it draws {found['free_a']:g} A without a load.")
+    return {"torque": torque, "speed": found["free_rpm"]}
 
 
 def motor(name):
