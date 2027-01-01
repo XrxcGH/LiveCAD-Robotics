@@ -1,0 +1,8 @@
+.claude-plugin/types/
+.claude/
+__pycache__/
+.ruff_cache/
+*.log
+.DS_Store
+local/
+vendor/
