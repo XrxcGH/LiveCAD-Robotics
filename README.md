@@ -22,7 +22,7 @@ claude plugin marketplace update livecad
 claude plugin install live-cad-robotics@livecad
 ```
 
-Then start a new session, or run `/reload-plugins`. In the desktop app: select **+** next to the prompt box, then **Plugins**, add the marketplace `XrxcGH/LiveCAD` if it is not there, and add the plugin.
+Then start a new session, or run `/reload-plugins`. In the desktop app: select **+** next to the prompt box, then **Plugins**, add the marketplace `XrxcGH/LiveCAD` if it is not there, and add the plugin. If the plugin is not in the list, update the marketplace first.
 
 Claude copies the kit into your project folder, so the model also builds for a teammate without the plugin.
 

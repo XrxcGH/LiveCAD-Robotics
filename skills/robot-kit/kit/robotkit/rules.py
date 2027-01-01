@@ -15,29 +15,37 @@ IN = 25.4
 STALE = 7  # days after which the numbers may be behind the manual's updates
 
 
+def read(name):
+    return json.loads((FOLDER / f"{name}.json").read_text(encoding="utf-8"))
+
+
 def load(program, season):
     """The rules in rules/<program>-<first year>.json. season: such as "2026-2027" or 2026."""
     files = sorted(path.stem for path in FOLDER.glob("*.json"))
     name = f"{program}-{str(season)[:4]}"
-    missing = f"There is no rule file for {program} {season}: there is {', '.join(files)}."
+    there = [f'load("{rules["program"]}", "{rules["season"]}")' for rules in map(read, files)]
+    missing = f"There is no rule file for {program} {season}. What there is: {', '.join(there)}."
     need(name in files, missing)
-    rules = json.loads((FOLDER / f"{name}.json").read_text(encoding="utf-8"))
+    rules = read(name)
     need(str(season) in (rules["season"], rules["season"][:4]), missing)
     return rules
 
 
-def check(robot, rules, motors=(), servos=0, expanded=False, today=None):
+def check(robot, rules, motors=None, servos=None, expanded=False, today=None):
     """(rule number, ok, one sentence) for size, motors, and counts. ok is True, False, or None for not checked.
 
     Size is the bounding box of `robot` along X, Y, and Z as it stands, Z up: square it to the axes. Model it in the
-    position to check, and pass expanded=True for the expanded one. motors: a kit name or part number for each motor
-    on the robot. Weight, battery, and everything else in the manual are not checked. That the two horizontal sides
-    may swap is the kit's reading: the manual fixes only which side is the height.
+    position to check, and pass expanded=True for the expanded one. motors: a kit name or part number for each motor,
+    servos: how many, both with those of every mechanism that the team swaps in. What is left out is not checked; for
+    none, give [] and 0. Weight, battery, and everything else in the manual are not checked. That the two horizontal
+    sides may swap is the kit's reading: the manual fixes only which side is the height.
     """
     need(hasattr(robot, "bounding_box"), "Pass the whole robot as one shape, such as Compound([...]) of its parts.")
-    need(not isinstance(motors, str), 'Give motors as a list, one entry for each motor, such as ["REV-41-1291"].')
-    motors = list(motors)
-    whole(0, servos=servos)
+    need(not isinstance(motors, (str, dict)),
+         'Give motors as a list, one entry for each motor, such as ["REV-41-1291"].')
+    motors = motors if motors is None else list(motors)
+    if servos is not None:
+        whole(0, servos=servos)
     found = rules["rules"]
     age = ((today or date.today()) - date.fromisoformat(rules["checked"])).days
     if age >= STALE:
@@ -67,7 +75,9 @@ def check(robot, rules, motors=(), servos=0, expanded=False, today=None):
                         f"The kit does not weigh robots: check that it is at most {found['weight']['max_lb']} lb."))
 
     allowed, table = found["motors"]["allowed"], found["motors"]["table"]
-    for given in dict.fromkeys(motors):
+    if motors is None:
+        results.append((found["motors"]["rule"], None, f"The motors were not given: check each one in {table}."))
+    for given in dict.fromkeys(motors or ()):
         number = MOTORS[given]["number"] if given in MOTORS else given
         listed = number in allowed
         results.append((found["motors"]["rule"], True if listed else None,
@@ -75,7 +85,10 @@ def check(robot, rules, motors=(), servos=0, expanded=False, today=None):
                         f"{given} is not in the kit's list, check {table}."))
 
     most = found["count"]
-    ok = len(motors) <= most["motors"] and servos <= most["servos"]
-    results.append((most["rule"], ok, f"Motors: {len(motors)} of at most {most['motors']}. Servos: {servos} of at "
-                                      f"most {most['servos']}."))
+    counts = {"motors": motors if motors is None else len(motors), "servos": servos}
+    known = [count <= most[kind] for kind, count in counts.items() if count is not None]
+    ok = False if False in known else True if len(known) == 2 else None
+    results.append((most["rule"], ok, " ".join(
+        f"{kind.capitalize()}: {'not given' if count is None else count} of at most {most[kind]}."
+        for kind, count in counts.items())))
     return results

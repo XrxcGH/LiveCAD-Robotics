@@ -69,6 +69,23 @@ class Motors(unittest.TestCase):
                 self.assertAlmostEqual(part.bounding_box().min.Z, -table["body_l"], 4)
                 self.assertEqual((part.process, part.order["number"]), ("bought", table["number"]))
 
+    def test_numbers_of_the_makers(self):
+        """Typed from the makers' sheets, not taken from the kit's table."""
+        for name, want in {"kraken-x60": (6000, 7.09, 366, 2, 0.544), "neo": (5676, 2.6, 105, 1.8, 0.425),
+                           "gobilda-312": (312, 2.383, 9.2, 0.25, 0.443), "hd-hex": (6000, 0.105, 8.5, 0.4, 0.234)}.items():
+            found = motors.data(name)
+            self.assertEqual(tuple(found[k] for k in ("free_rpm", "stall_nm", "stall_a", "free_a", "mass_kg")), want, name)
+
+    def test_tapped_holes(self):
+        for name, (count, drill) in {"kraken-x60": (11, 4.039), "neo": (4, 4.039), "gobilda-312": (4, 3.3), "hd-hex": (2, 2.5)}.items():
+            part, table = motors.motor(name), motors.data(name)
+            holes = [f for f in part.faces().filter_by(b.GeomType.CYLINDER) if abs(2 * f.radius - drill) < 0.01]
+            self.assertEqual(len(holes), count, name)
+            for hole in holes:
+                box = hole.bounding_box()
+                self.assertAlmostEqual(box.min.Z, -table["thread_mm"], 3)
+                self.assertAlmostEqual(box.max.Z, 0, 3)
+
     def test_drive(self):
         found = motors.drive("gobilda-312")
         self.assertAlmostEqual(found["torque"], 2.383, delta=0.001)
@@ -100,6 +117,11 @@ class Motors(unittest.TestCase):
         with open(os.path.join(KIT, "..", "..", "..", ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["version"], robotkit.VERSION)
 
+    def test_the_copy_has_its_license(self):
+        for name in ("LICENSE", "NOTICE"):
+            with open(os.path.join(KIT, "robotkit", name), "rb") as copy, open(os.path.join(KIT, "..", "..", "..", name), "rb") as own:
+                self.assertEqual(copy.read(), own.read())
+
     def test_data_is_a_copy(self):
         motors.data("neo")["holes"].clear()
         self.assertEqual(len(motors.data("neo")["holes"]), 4)
@@ -114,6 +136,9 @@ class Drive(unittest.TestCase):
                           (drive.chain_center(6.35, 16, 80, 88), 106.72),
                           # 3 kg bar from 200 behind to 800 in front: (3 * 300 + 1.5 * 800) / 1000 * g * cos 30
                           (drive.arm_torque(3, 800, 1.5, tail=200, angle=30), 17.835),
+                          # 2 kg bar from 700 behind to 600 in front: (2 * -50 + 2 * 600) / 1000 * g
+                          (drive.arm_torque(2, 600, 2, tail=700), 10.787),
+                          (drive.arm_torque(2, 200, 0, tail=600), -3.923),
                           (drive.torque_at("gobilda-312", 1, 0.25, 1), 0),
                           (drive.torque_at("gobilda-312", 1, 0.1, 1), 0),
                           (drive.belt_length(5, 24, 48, 150), 482.44),
@@ -127,7 +152,9 @@ class Drive(unittest.TestCase):
     def test_wrong_input(self):
         for call in (lambda: drive.surface_speed("neo", -1, 96), lambda: drive.torque_at("neo", 10, 40, 85),
                      lambda: drive.torque_at("neo", 10, -40, 0.8), lambda: drive.arm_torque(2, 600, -2),
-                     lambda: drive.arm_torque(2, 600, 2, tail=700), lambda: drive.chain_links(6.35, 16, 48, 20),
+                     lambda: drive.chain_links(6.35, 16, 48, 20),
+                     # tips of 16 teeth are 35.73 across: 35 mm clears the pitch circles of 32.34, not the teeth
+                     lambda: drive.chain_links(6.35, 16, 16, 35), lambda: drive.chain_center(6.35, 16, 16, 27),
                      lambda: drive.chain_center(6.35, 16, 48, 20), lambda: drive.belt_length(5, 24, "48", 150),
                      lambda: drive.belt_center(5, 24, 48, 30)):
             with self.assertRaises(ValueError):
@@ -189,6 +216,11 @@ class Rules(unittest.TestCase):
         self.assertFalse(self.check(cube, motors=["hd-hex"] * 9)["R503"])
         self.assertTrue(self.check(cube, motors=["hd-hex"] * 8, servos=8)["R503"])
         self.assertFalse(self.check(cube, servos=9)["R503"])
+        self.assertIs(self.check(cube, motors=[], servos=0)["R503"], True)
+        for more in ({}, {"servos": 8}, {"motors": ["hd-hex"]}):  # what nobody gave is not checked
+            self.assertIsNone(self.check(cube, **more)["R503"])
+        self.assertIsNone(self.check(cube)["R501"])
+        self.assertEqual(rules.check(cube, self.rules, servos=2, today=self.day)[-1][2], "Motors: not given of at most 8. Servos: 2 of at most 8.")
         self.assertTrue(self.check(cube, motors=["gobilda-312", "REV-41-1291"])["R501"])
         said = rules.check(cube, self.rules, motors=["neo"], today=self.day)[1]
         self.assertEqual(said[:2], ("R501", None))
@@ -199,12 +231,12 @@ class Rules(unittest.TestCase):
         self.assertIsNone(self.check(b.Box(1, 1, 1))["R104"])
 
     def test_wrong_input(self):
-        for program, season in (("frc", "2027"), ("ftc", "2027"), ("ftc", "2026-2028"), ("../ftc", 2026)):
-            with self.assertRaisesRegex(ValueError, "ftc-2026"):
+        for program, season in (("frc", "2027"), ("ftc", "2027"), ("ftc", "2026-2028"), ("ftc", "2026-27"), ("../ftc", 2026)):
+            with self.assertRaisesRegex(ValueError, r'load\("ftc", "2026-2027"\)'):
                 rules.load(program, season)
         with self.assertRaisesRegex(ValueError, "one shape"):
             rules.check([b.Box(1, 1, 1)], self.rules, today=self.day)
-        for more in ({"motors": "neo"}, {"servos": -1}):
+        for more in ({"motors": "neo"}, {"motors": {"neo": 9}}, {"servos": -1}):
             with self.assertRaises(ValueError):
                 self.check(b.Box(1, 1, 1), **more)
 
@@ -218,13 +250,17 @@ class Rules(unittest.TestCase):
 
 
 MODEL = """import bd_materials
+from bd_warehouse.fastener import SocketHeadCapScrew
 from build123d import *
 from robotkit import motors
 
 plate = Box(80, 80, 6, align=(Align.CENTER, Align.CENTER, Align.MIN))
 plate -= Pos(0, 0, 6) * motors.face_cutter("neo", 6, 20)
 plate.label, plate.material, plate.process = "plate", bd_materials.resolve("alu_g6061_t6"), "waterjet"
-result = Compound(label="bench", children=[Pos(0, 0, 0) * motors.motor("neo"), plate])
+screws = [Pos(x, y, 6) * SocketHeadCapScrew("#10-32", 9.525, "asme_b18.3") for x, y in motors.data("neo")["holes"]]
+for screw in screws:
+    screw.label, screw.process = "screw", "bought"
+result = Compound(label="bench", children=[Pos(0, 0, 0) * motors.motor("neo"), plate, *screws])
 """
 
 
@@ -232,11 +268,12 @@ class LiveCAD(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("LIVECAD"), "set LIVECAD to the folder of a Live CAD checkout to run this")
     def test_mass_and_order(self):
         sys.path.append(os.path.join(os.environ["LIVECAD"], "server"))
+        import cad_check
         import cad_orders
         import worker
         worker.send = lambda message: None  # its progress lines
         with tempfile.TemporaryDirectory() as folder:
-            project, data, out = (os.path.join(folder, n) for n in ("project", "data", "out"))
+            project, data, out = (os.path.join(folder, n) for n in ("project", "data", os.path.join("data", "b1")))
             for made in (project, os.path.join(data, "mesh"), out):
                 os.makedirs(made)
             shutil.copytree(os.path.join(KIT, "robotkit"), os.path.join(project, "robotkit"),
@@ -263,9 +300,11 @@ class LiveCAD(unittest.TestCase):
             grams = worker.HEADERS[motor["mesh"]]["volume"] * motor["density"] / 1000
             self.assertAlmostEqual(grams, 425, delta=425 * 0.005)
             self.assertEqual(motor["process"], "bought")
-            (vendor,) = cad_orders.listed(parts)["vendors"]
-            self.assertEqual(vendor["vendor"], "REV Robotics")
+            vendor = next(v for v in cad_orders.listed(parts)["vendors"] if v["vendor"] == "REV Robotics")
             self.assertEqual([(line["number"], line["needed"]) for line in vendor["lines"]], [("REV-21-1650", 1)])
+            # a screw in a tapped hole is no collision
+            found = cad_check.check({"data": data, "build": 1, "seconds": 100, "limits": {}})
+            self.assertEqual((found["left"], found["overlaps"], found["loose"]), (0, [], []))
 
 
 if __name__ == "__main__":

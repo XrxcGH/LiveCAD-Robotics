@@ -33,12 +33,12 @@ def arm_torque(arm_kg, length, load_kg, tail=0, angle=0):
     """Torque in N m to hold an arm at `angle` from level.
 
     length is pivot to load, tail the part of the arm behind the pivot. The arm is taken as a uniform bar of mass
-    arm_kg from the tail to the load: length + tail long, with its center (length - tail) / 2 from the pivot.
+    arm_kg from the tail to the load: length + tail long, with its center (length - tail) / 2 from the pivot. Below 0
+    the tail is the heavier side.
     """
     number(length=length)
     number(0, arm_mass=arm_kg, load_mass=load_kg, tail=tail)
     number(-360, angle=angle)
-    need(tail <= length, f"The tail of {tail:g} mm is longer than the length: give at most {length:g}.")
     return (arm_kg * (length - tail) / 2 + load_kg * length) / 1000 * G * math.cos(math.radians(angle))
 
 
@@ -54,8 +54,16 @@ def radii(pitch, teeth1, teeth2, center=None):
     return r1, r2
 
 
+def clear(pitch, teeth1, teeth2, center, advice):
+    """Refuse two sprockets whose teeth meet: a roller chain sprocket is p (0.6 + cot(180 / N)) across its tips."""
+    tips = sum(pitch * (0.6 + 1 / math.tan(math.pi / teeth)) / 2 for teeth in (teeth1, teeth2))
+    need(center > tips, f"At {center:.1f} mm the teeth of the sprockets run into each other: {advice} {tips:.1f} mm.")
+
+
 def chain_links(pitch, teeth1, teeth2, center):
     """Links of a chain for this center distance, rounded up to an even number."""
+    radii(pitch, teeth1, teeth2, center)
+    clear(pitch, teeth1, teeth2, center, "give more than")
     links = math.ceil(belt_length(pitch, teeth1, teeth2, center) / pitch - 1e-6)  # a chain wraps as a belt does
     return links + links % 2
 
@@ -66,6 +74,7 @@ def chain_center(pitch, teeth1, teeth2, links):
     whole(1, links=links)
     center = center_for(small, large, pitch * links)
     need(center, f"A chain of {links} links is too short for these sprockets: use more links.")
+    clear(pitch, teeth1, teeth2, center, "use more links, for more than")
     return center
 
 

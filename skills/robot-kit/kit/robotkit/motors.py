@@ -1,7 +1,7 @@
 """Motors: single facts from their makers, simple envelopes, and cutters for the plate that holds one.
 
 The shaft is along +Z, the mounting face is on Z = 0, and the body goes to -Z. The shapes are this kit's own
-envelopes, not the makers' models, and have no tapped holes. To correct a number, change it in MOTORS only.
+envelopes, not the makers' models. To correct a number, change it in MOTORS only.
 """
 import copy
 import math
@@ -64,7 +64,7 @@ MOTORS = {
         "title": "HD Hex motor", "vendor": "REV Robotics", "number": "REV-41-1291",
         "free_rpm": 6000, "stall_nm": 0.105, "stall_a": 8.5, "free_a": 0.4, "mass_kg": 0.234,
         "body_d": 38.8, "body_l": 74, "boss_d": 13, "boss_h": None,
-        "shaft_d": None, "shaft_l": None, "shaft_flats": None,
+        "shaft_d": 3.2, "shaft_l": None, "shaft_flats": None,  # the pinion
         "screw": "M3", "thread": "M3x0.5", "thread_mm": 3.5, "holes": [(0, 12.5), (0, -12.5)],
         "link": "https://www.revrobotics.com/REV-41-1291",
         "sources": ["https://www.revrobotics.com/REV-41-1291",
@@ -85,7 +85,11 @@ def data(name):
 
 
 def drive(name):
-    """Stall torque in N m and free speed in rpm, for the simulation's motor(). A built-in gearbox is in them."""
+    """Stall torque in N m and free speed in rpm, for the simulation's motor(). A built-in gearbox is in them.
+
+    The simulation knows no current limit, breaker, or heat: a motor there draws up to its full stall current for as
+    long as it holds. Compare the torque it needs with drive.torque_at at your own current limit.
+    """
     found = record(name)
     return {"torque": found["stall_nm"], "speed": found["free_rpm"]}
 
@@ -93,12 +97,13 @@ def drive(name):
 def motor(name):
     """The envelope of a motor as one bought part, with its mass and where to order it.
 
-    Boss and shaft are drawn only where both of their sizes are known, so the HD Hex has neither its boss nor its
-    pinion. The Kraken's bump is not drawn: it reaches 33.40 mm from the axis at +X, where the twelfth hole is
+    Its screw holes are as deep as the thread and as wide as the tap drill, so a screw in one is no collision. Boss and
+    shaft are drawn only where both of their sizes are known, so the HD Hex has neither its boss nor its pinion. The Kraken's bump is not drawn: it reaches 33.40 mm from the axis at +X, where the twelfth hole is
     missing. The NEO (REV-21-1650) is discontinued.
     """
     m = record(name)
     from bd_materials.materials.metals import custom_metal
+    from bd_warehouse.fastener import Screw
     from build123d import Align, Color, Compound, Cylinder, Part, Pos
 
     from .shapes import rounded_hex
@@ -109,8 +114,10 @@ def motor(name):
         part += Cylinder(m["boss_d"] / 2, boss, align=low)
     if m["shaft_flats"]:
         part += Pos(0, 0, boss) * rounded_hex(m["shaft_flats"], m["shaft_d"], m["shaft_l"])
-    elif m["shaft_d"]:
+    elif m["shaft_d"] and m["shaft_l"]:
         part += Pos(0, 0, boss) * Cylinder(m["shaft_d"] / 2, m["shaft_l"], align=low)
+    drill = Screw.tap_hole_data[m["thread"].replace("x", "-")]["Soft"]
+    part -= [Pos(x, y, -m["thread_mm"]) * Cylinder(drill / 2, m["thread_mm"], align=low) for x, y in m["holes"]]
     part = Part(Compound([part.solid()]).wrapped)
     part.label = f"{m['title']} (not the vendor model)"
     # a material of its own, so that volume x density is the maker's mass
