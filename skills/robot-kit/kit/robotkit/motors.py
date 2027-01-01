@@ -87,9 +87,10 @@ def data(name):
 def drive(name, amps=None):
     """Torque in N m at standstill and free speed in rpm, for the simulation's motor(). A built-in gearbox is in them.
 
-    amps is the current limit that the motor controller is set to: the torque is then what the motor has at that
-    current. That is a little on the safe side, as a real motor keeps this torque up to a higher speed. Without amps it
-    is the stall torque. The simulation knows no limit, breaker, or heat of its own.
+    amps is the limit on the motor's own current (the stator limit), not on the current from the battery (the supply
+    limit): the torque is then what the motor has at that current. Whether something moves and holds comes out right,
+    but under load it is too slow, several times near the limit, as a real motor keeps this torque up to a higher speed.
+    Without amps it is the stall torque. The simulation knows no limit, breaker, or heat of its own.
     """
     from .drive import torque_at  # drive.py imports this file
     found = record(name)

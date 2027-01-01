@@ -18,8 +18,8 @@ def surface_speed(name, ratio, diameter):
 
 
 def torque_at(name, ratio, amps, efficiency, count=1):
-    """Torque in N m at the output when each motor draws `amps`, its free current included. You choose amps and
-    efficiency.
+    """Torque in N m at the output when each motor draws `amps`, its free current included: the motor's own current, not
+    the current from the battery. You choose amps and efficiency.
     """
     number(ratio=ratio, amps=amps, efficiency=efficiency)
     need(efficiency <= 1, f"The efficiency is {efficiency:g}: give at most 1, such as 0.8.")

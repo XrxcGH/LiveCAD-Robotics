@@ -34,11 +34,11 @@ rules.check(robot, loaded, motors=None, servos=None, expanded=False) -> [(rule, 
 # motors: one name or part number for each; motors and servos with those of every mechanism that is swapped in
 ```
 
-In a simulation: `from robotkit import motors`, then `motor("Shoulder", **motors.drive("neo", amps=40), ratio=48)`. Ask for the current limit first: without `amps` the motor draws up to its stall current. What counts is whether it reaches its goal: the torque that the simulation reports is the peak while it gets going. For holding, compare `drive.arm_torque` with `drive.torque_at`. Breakers and heat are not in either: say so with the result.
+In a simulation: `from robotkit import motors`, then `motor("Shoulder", **motors.drive("neo", amps=40), ratio=48, efficiency=0.85)`. Ask for the limit on the motor's own current (on a Kraken the stator limit), not the supply limit or the breaker. Without `amps` the motor draws up to its stall current. With it, whether it moves and holds comes out right, but under load it is too slow, several times near the limit. Give the run more seconds before you say that it does not reach its goal, and expect more speed at a stop. The torque that the simulation reports is the peak while it gets going, and "% of stall" is the share of the torque at the limit. For holding, compare `drive.arm_torque` with `drive.torque_at` at the same ratio, count, and efficiency. Breakers and heat are not in either: say so with the result.
 
 This is the only season file. Ask which program and season the robot is for; for another, read its manual.
 
-Square the model to X and Y, with Z up. Expanded size: in `run`, for each worst pose, `pose({...})` at the mechanical stops, then `rules.check(Compound(list(parts.values())), loaded, ["neo", "neo"], 0, expanded=True)` with the robot's own motors and servo count. An open STEP file has no project folder to import the kit from: make a small script that loads it first.
+Square the model to X and Y, with Z up. Expanded size: in `run`, for each worst pose, `pose({...})` at the mechanical stops, then `rules.check(Compound(list(parts.values())), loaded, ["gobilda-312", "gobilda-312"], 0, expanded=True)` with the robot's own motors and servo count. An open STEP file has no project folder to import the kit from: make a small script that loads it first.
 
 Rounded hex, across flats and diameter: 12.7 and 13.75 (1/2 in, REV-21-1135), 7 and 8 (goBILDA shaft).
 
