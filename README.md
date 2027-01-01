@@ -30,9 +30,9 @@ If you do not install it, it costs you nothing: no download, no tokens, and no t
 
 ### Updates
 
-Claude Code updates plugins by itself only after you turn that on, once: start `claude` in a terminal, enter `/plugin`, open the **Marketplaces** tab, select **livecad**, and turn on auto-update. This covers Live CAD and this add-on. We know of no switch for it in the desktop app, which uses the same plugins as the terminal.
+**Updates can come by themselves** once you turn them on: start `claude` in a terminal, enter `/plugin`, open the **Marketplaces** tab, select **livecad**, and turn on auto-update. This covers Live CAD and this add-on. In a terminal session, Claude Code then looks for a new version up to ten minutes after your first message, and the next session uses it. For the desktop app, quit and reopen it after you turn this on. We have not tested automatic updates ourselves.
 
-To update by hand, run both commands in a terminal, then start a new session:
+**If you still have an old version,** run both commands in a terminal, then start a new session:
 
 ```
 claude plugin marketplace update livecad
